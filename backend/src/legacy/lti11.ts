@@ -44,10 +44,8 @@ import {
   resolveOrProvisionCourseForContext,
   type NormalizedLaunchContext,
 } from '../launchHandler';
-import {
-  verifyOAuth1Request,
-  flattenParams,
-} from './oauth1';
+import { flattenParams } from './oauth1';
+import { verifyLaunchSignature } from './launchSignature';
 import {
   renderContentItemPicker,
   buildContentItemsJson,
@@ -242,6 +240,8 @@ export function createLti11Router(config: Lti11RouterConfig): express.Router {
   // ── POST /launch ──────────────────────────────────────────────────────
   router.post('/launch', urlencoded, async (req: express.Request, res: express.Response) => {
     try {
+      // Launch fields come from the form body only. The query string counts
+      // towards the signature but is never merged into `params`.
       const params = flattenParams(req.body as Record<string, unknown>);
       const consumerKey = safeStr(params.oauth_consumer_key);
       if (!consumerKey) {
@@ -254,16 +254,24 @@ export function createLti11Router(config: Lti11RouterConfig): express.Router {
         return res.status(401).send(MSG_HTML('Unknown or disabled consumer key.'));
       }
 
-      const verify = verifyOAuth1Request({
-        method: 'POST',
-        url: launchEndpointUrl(req),
-        params,
-        consumerSecret: consumer.secret,
-        timestampWindowSeconds: config.timestampWindowSeconds,
-      });
+      const verify = verifyLaunchSignature(
+        {
+          method: 'POST',
+          url: launchEndpointUrl(req),
+          params,
+          consumerSecret: consumer.secret,
+          timestampWindowSeconds: config.timestampWindowSeconds,
+        },
+        req.originalUrl
+      );
       if (!verify.ok) {
         logWarn('[LTI 1.1] launch — signature/timestamp rejected', { error: verify.error });
         return res.status(401).send(MSG_HTML('LTI launch verification failed.'));
+      }
+      if (verify.unsignedQueryNames?.length) {
+        logWarn('[LTI 1.1] launch — query parameters not covered by the signature', {
+          names: verify.unsignedQueryNames,
+        });
       }
 
       if (await config.nonceStore.seen(verify.nonce!, verify.timestamp!)) {

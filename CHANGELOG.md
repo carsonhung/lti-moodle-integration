@@ -6,6 +6,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- LTI 1.1/1.0 launches whose URL has a query string (for example
+  `/legacy/launch?unit=7`) are no longer refused with "Signature mismatch" when
+  the platform signs the query parameters as OAuth 1.0a requires. Platforms that
+  repeat the query parameters in the form body still work.
+
+### Security
+
+- Legacy launch fields are still read from the form body only. OAuth 1.0a does
+  not sign whether a parameter was in the URL or the body, so a launch that needs
+  its query string to match the signature is refused if the query holds an LTI or
+  OAuth field (`user_id`, `roles`, `lis_*`, `custom_*`, `oauth_*` and so on) that
+  the body does not repeat with the same value.
+- A legacy launch is refused when a query parameter differs from the signed copy
+  in the form body.
+
 ## [1.3.1] - 2027-01-01
 
 ### Fixed

@@ -66,8 +66,17 @@ export function buildBaseString(
   url: string,
   params: Record<string, string>
 ): string {
+  return buildBaseStringFromPairs(method, url, Object.entries(params));
+}
+
+/** As {@link buildBaseString}, but a name may occur more than once (RFC 5849 §3.4.1.3). */
+function buildBaseStringFromPairs(
+  method: string,
+  url: string,
+  params: Array<[string, string]>
+): string {
   const pairs: Array<[string, string]> = [];
-  for (const [k, v] of Object.entries(params)) {
+  for (const [k, v] of params) {
     if (k === 'oauth_signature') continue;
     pairs.push([percentEncode(k), percentEncode(v ?? '')]);
   }
@@ -136,6 +145,18 @@ export interface OAuth1VerifyResult {
  * them on success.
  */
 export function verifyOAuth1Request(input: OAuth1VerifyInput): OAuth1VerifyResult {
+  return verifyOAuth1RequestWithQuery(input, []);
+}
+
+/**
+ * {@link verifyOAuth1Request} for a URL with a query string: `query` pairs are
+ * signed in addition to `input.params`, repeats included. The `oauth_*` values
+ * are only ever read from `input.params`. Internal; not exported by the package.
+ */
+export function verifyOAuth1RequestWithQuery(
+  input: OAuth1VerifyInput,
+  query: Array<[string, string]>
+): OAuth1VerifyResult {
   const { params } = input;
   const signatureMethod = String(params.oauth_signature_method ?? '');
   if (signatureMethod.toUpperCase() !== OAUTH1_SIGNATURE_METHOD) {
@@ -167,7 +188,10 @@ export function verifyOAuth1Request(input: OAuth1VerifyInput): OAuth1VerifyResul
     return { ok: false, error: 'Expired or skewed oauth_timestamp', nonce, timestamp };
   }
 
-  const baseString = buildBaseString(input.method, input.url, params);
+  const baseString = buildBaseStringFromPairs(input.method, input.url, [
+    ...Object.entries(params),
+    ...query,
+  ]);
   const expected = signBaseString(baseString, input.consumerSecret);
   if (!constantTimeEqual(expected, providedSignature)) {
     return { ok: false, error: 'Signature mismatch', nonce, timestamp };
