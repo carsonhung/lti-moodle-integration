@@ -65,7 +65,8 @@ await initLti(app, loginOnlyAdapter, {
 The returned `user` is passed to `generateJwt()`. `target` must be an
 app-relative path (absolute and protocol-relative URLs are rejected), and
 `launchMetadata` must be a JSON object. The response includes either field only
-when the hook returns it. The hook runs for built-in LTI 1.3 and legacy session
+when the hook returns it. The provided Vue and React launch screens navigate to
+`target` when it is present. The hook runs for built-in LTI 1.3 and legacy session
 bridges; it is not invoked when `onNormalizedLaunch` owns the response.
 
 No institutional identifier is trusted by default. Select exactly one source

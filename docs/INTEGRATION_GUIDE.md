@@ -293,6 +293,13 @@ const router = createBrowserRouter([
 2. `loadProfile()` — call your `/auth/me` (or equivalent) and return the user.
 3. `targetRouteFor()` — return the route name + params for your app. The default assumes routes named `Welcome`, `StudentTopic`, `TeacherTopic`, `AdminTopic`, `LtiCategory`.
 
+Both launch screens navigate to the `target` returned by your
+`resolveLoginSession` hook when there is one; `targetRouteFor()` is the fallback.
+On a student preview (`learnerPreview`), `targetRouteFor()` receives
+`roles: ['student']` and the page gets `?preview=student`. A preview replaces the
+token saved by `persistToken()`, so the teacher re-launches from the LMS to get
+their own session back.
+
 If your app uses Pinia, a minimal hook looks like:
 
 ```typescript

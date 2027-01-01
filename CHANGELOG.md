@@ -6,6 +6,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Vue and React launch screens now navigate to the `target` returned by
+  `resolveLoginSession`; it was ignored before. Without a `target`, routing is
+  unchanged.
+- The launch screens now forward `preview=student` to `/session`, so manage-page
+  preview links open a student session instead of the teacher's own. Previews
+  route as a student and pass `preview=student` on to the page.
+- The launch screens show the backend's error message instead of a generic HTTP
+  status message.
+
+Projects that copied the frontend source need to copy `api.ts` together with the
+launch screen.
+
 ## [1.3.0] - 2026-10-30
 
 ### Security

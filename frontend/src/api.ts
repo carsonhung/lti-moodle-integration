@@ -76,6 +76,8 @@ export interface LtiSessionResponse {
   tenant?: string;
   /** Optional app-relative destination returned by resolveLoginSession. */
   target?: string;
+  /** Set when the session was issued for a teacher previewing as a student. */
+  previewRole?: 'student';
   /** Optional serializable host metadata returned by resolveLoginSession. */
   launchMetadata?: Record<string, unknown>;
 }
@@ -160,16 +162,39 @@ export interface DeepLinkSubmitResult {
  * Exchange an LTI launch token (`ltik`) for an application JWT.
  * `withCredentials` is forced false to avoid cross-site cookie issues in
  * embedded Moodle iframes.
+ *
+ * `preview: 'student'` asks for a student-preview session (teacher launches
+ * only, and only when the backend enables `learnerPreview`).
  */
-export async function getLtiSession(ltik: string): Promise<LtiSessionResponse> {
+export async function getLtiSession(
+  ltik: string,
+  options: { preview?: 'student' } = {}
+): Promise<LtiSessionResponse> {
   const { data } = await axios.get(`${ltiBase}/session`, {
-    params: { ltik },
+    params: { ltik, ...(options.preview ? { preview: options.preview } : {}) },
     withCredentials: false,
   });
   if (!data?.success || !data?.token || !data?.expiresIn) {
     throw new Error(data?.message || 'Failed to bridge LTI launch to an application session.');
   }
   return data;
+}
+
+/**
+ * The app-relative page chosen by the backend's `resolveLoginSession` hook, or
+ * `undefined` to use the launch view's own routing. The backend already rejects
+ * external targets; this repeats the check before navigating.
+ */
+export function getSessionTarget(session: Pick<LtiSessionResponse, 'target'>): string | undefined {
+  const target = String(session.target ?? '').trim();
+  if (!target.startsWith('/') || target.startsWith('//') || target.includes('\\')) return undefined;
+  if (/[\u0000-\u001f\u007f]/.test(target)) return undefined;
+  return target;
+}
+
+/** Prefer the backend's explanation over axios's generic status-code message. */
+export function getLtiErrorMessage(error: any, fallback: string): string {
+  return String(error?.response?.data?.message || error?.message || fallback);
 }
 
 /**
