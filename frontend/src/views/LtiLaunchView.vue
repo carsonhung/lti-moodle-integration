@@ -17,6 +17,7 @@
  * LtiLaunchView — Receives an `ltik` query param, exchanges it for an app JWT,
  * persists the token, and redirects to the correct in-app route based on
  * role + the optional `agentId` / `categoryId` / `assignmentId` query params.
+ * A `target` returned by the backend's `resolveLoginSession` hook takes priority.
  *
  * INTEGRATION NOTES
  * -----------------
@@ -35,7 +36,12 @@
 import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import axios from 'axios';
-import { getLtiSession, getLtiSessionByTicket } from '../api';
+import {
+  getLtiErrorMessage,
+  getLtiSession,
+  getLtiSessionByTicket,
+  getSessionTarget,
+} from '../api';
 
 const route = useRoute();
 const router = useRouter();
@@ -106,6 +112,7 @@ onMounted(async () => {
     const lti = String(route.query.lti ?? '').trim();
     const lock = String(route.query.lock ?? '').trim();
     const returnTo = String(route.query.returnTo ?? '').trim();
+    const preview = String(route.query.preview ?? '').trim();
 
     if (!ltik && !ticket) {
       throw new Error('Missing ltik / ticket (LTI context token).');
@@ -113,17 +120,23 @@ onMounted(async () => {
 
     // LTI 1.1 launches carry a `ticket` (no ltijs ltik); 1.3 launches carry an
     // `ltik`. Exchange whichever is present for an app JWT.
-    const session = ticket ? await getLtiSessionByTicket(ticket) : await getLtiSession(ltik);
+    const session = ticket
+      ? await getLtiSessionByTicket(ticket)
+      : await getLtiSession(ltik, preview === 'student' ? { preview } : {});
     await persistToken(String(session.token), Number(session.expiresIn), session.tenant);
 
     status.value = 'Loading your profile…';
-    const user = await loadProfile();
+    const profile = await loadProfile();
+    // A preview session belongs to the teacher's account but must route as a student.
+    const isPreview = session.previewRole === 'student';
+    const user = isPreview ? { ...profile, roles: ['student'] } : profile;
 
     const passthrough: Record<string, string> = {};
     if (embedded) passthrough.embedded = '1';
     if (lti) passthrough.lti = '1';
     if (lock) passthrough.lock = '1';
     if (returnTo) passthrough.returnTo = returnTo;
+    if (isPreview) passthrough.preview = 'student';
 
     // Persist LTI context so router guards / lock policies can read it later.
     if (categoryId) {
@@ -144,10 +157,13 @@ onMounted(async () => {
       localStorage.removeItem('app.lti.courseId');
     }
 
-    const target = targetRouteFor({ agentId, categoryId, assignmentId, courseId, user, passthrough });
+    // A page chosen by the backend's `resolveLoginSession` hook wins.
+    const target =
+      getSessionTarget(session) ??
+      targetRouteFor({ agentId, categoryId, assignmentId, courseId, user, passthrough });
     await router.replace(target);
   } catch (e: any) {
-    error.value = String(e?.message || 'LTI launch failed.');
+    error.value = getLtiErrorMessage(e, 'LTI launch failed.');
   }
 });
 </script>

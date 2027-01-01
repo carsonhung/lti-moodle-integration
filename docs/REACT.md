@@ -53,6 +53,6 @@ export function App() {
 
 - `persistToken(token, expiresInSec, tenant)` — store the JWT in your auth store (Redux/Zustand/Context) and set the axios `Authorization` header. The default writes to `localStorage`.
 - `loadProfile()` — fetch the signed-in user so role-based redirects work (return `null` to skip).
-- `targetRouteFor(...)` — map role + `agentId` / `categoryId` to your real route paths (defaults: `/welcome`, `/student/topic/:id`, `/teacher/topic/:id`, `/admin/topic/:id`, `/lti/category/:id`).
+- `targetRouteFor(...)` — map role + `agentId` / `categoryId` to your real route paths (defaults: `/welcome`, `/student/topic/:id`, `/teacher/topic/:id`, `/admin/topic/:id`, `/lti/category/:id`). Used only when the backend's `resolveLoginSession` hook returns no `target`.
 
 The components use plain inline styles (no CSS framework) and Font Awesome class names for icons (same as the Vue versions) — restyle to match your design system. `react-router-dom` is the only router assumed; swap `useSearchParams` / `useNavigate` for your router's equivalents if you use a different one. If you don't want a React deep-link picker at all, skip `LtiDeepLink.tsx` and let the backend's server-rendered `deepLinkingUI.ts` handle it.
