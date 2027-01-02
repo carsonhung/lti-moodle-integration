@@ -98,6 +98,7 @@ If you're new to LTI, these words come up throughout the docs:
 | **Deep Linking** | Teachers pick a course plus a resource, a category of resources, or a **graded assignment** that creates the Moodle grade column. |
 | **Grade passback** | One `sendScore()` for LTI 1.3 AGS and LTI 1.1 Basic Outcomes. AGS is a durable, idempotent sync with retries, score policies, and recovery when Moodle's line item has gone. |
 | **Vue 3 and React 18 UI** | Launch, deep-link picker, and platform-admin screens in both frameworks, sharing one framework-neutral API client. |
+| **One-link setup** | Optional LTI Dynamic Registration: a Moodle admin pastes one URL instead of copying IDs and endpoints. See [Moodle setup](docs/MOODLE_SETUP.md#quick-setup-from-one-link-dynamic-registration). |
 | **Any database** | Adapter pattern — Mongoose, Drizzle/Postgres, Prisma, Supabase. ltijs state in MongoDB or SQL via [`ltijs-sequelize`](https://www.npmjs.com/package/ltijs-sequelize). |
 | **Legacy LMS support** | Optional LTI 1.0a / 1.1 launches (OAuth 1.0a) with Content-Item deep linking, alongside 1.3. |
 | **Multi-tenant aware** | Tenant resolution, auto-mapping of courses, and auto-enrollment are built in and optional. |
@@ -292,7 +293,8 @@ Copy [`.env.example`](.env.example) and set at least:
 - `LTI_ENABLED=true`
 - `LTI_ENCRYPTION_KEY`: a stable random string `ltijs` uses to encrypt platform
   credentials. If it changes, existing registrations can no longer be read.
-- `LTI_DB_URL`: MongoDB connection string for `ltijs`.
+- `LTI_DB_URL`: MongoDB connection string for `ltijs`. Prefer `mongodb://` to
+  `mongodb+srv://`; see [MongoDB driver alerts](SECURITY.md#mongodb-driver-alerts).
 - `APP_URL`: your public HTTPS URL.
 
 Then register the tool in Moodle (**Site administration › Plugins › Activity

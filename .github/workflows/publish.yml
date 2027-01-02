@@ -1,0 +1,80 @@
+# Publishes to npm with trusted publishing: no npm token is stored anywhere.
+# Setup and release steps: CONTRIBUTING.md, "Releasing to npm".
+# npm trusts this file by name, so renaming it stops publishing until npm is told the new name.
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to npm (leave off to only test and list what would be published)
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:packaging
+      - run: node scripts/release.mjs --publish --dry-run
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: backend/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  # Installs no dependencies, so nothing from npm runs in the job that may publish.
+  publish:
+    needs: check
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: backend/dist
+      - run: node scripts/release.mjs --publish
+
+  tag:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node scripts/release.mjs --tag
+        env:
+          GH_TOKEN: ${{ github.token }}

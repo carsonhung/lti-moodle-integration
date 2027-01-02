@@ -107,6 +107,7 @@ export type {
   LtiAdapter,
   LtiLoginOnlyAdapter,
   LtiInitOptions,
+  LtiDynamicRegistrationOptions,
   LtiDatabasePlugin,
   LtiUser,
   LtiCourse,

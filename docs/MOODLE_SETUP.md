@@ -39,6 +39,44 @@ The deep-linking-specific fields below (marked *for Deep Linking*) are only need
 `deep-linking` mode. For `context-mapping` / `login-only`, leave "Supports Deep Linking" **off**
 and skip the Content Selection URL.
 
+## Quick setup from one link (Dynamic Registration)
+
+Instead of steps 1 and 2, a Moodle administrator can paste one URL. Turn it on in
+your backend first:
+
+```env
+LTI_DYNREG_ALLOWED_ORIGINS=https://moodle.example.com
+LTI_DYNREG_TOOL_NAME=My App
+LTI_TOOL_BASE_URL=https://app.example.com
+```
+
+or pass `dynamicRegistration: { toolName, allowedOrigins, ... }` to `initLti`, which
+also accepts a description, logo and custom parameters.
+
+1. In Moodle, open **Site administration → Plugins → Activity modules → External
+   tool → Manage tools**.
+2. Paste `https://app.example.com/api/v1/lti/register` into **Tool URL** and choose
+   **Add LTI Advantage**.
+3. Back in the tool list, **Activate** the new tool.
+4. In your app, activate the new platform on the LTI platforms screen
+   (`LtiPlatformsAdmin`), or with `PUT /platforms` `{ platformId, active: true }` on
+   the admin router. Until then launches are refused.
+
+The tool asks Moodle to share the user's name and email, requests grade services
+when `LTI_AGS_ENABLED=true`, and offers **Select content** in `deep-linking` mode.
+Check these in the tool's Moodle settings, then continue with step 3.
+
+**Keep the allowed list short.** A registered LMS can sign in any user by email, so
+list only LMSs you trust. The LMS's issuer and every endpoint must be on a listed
+origin. An LMS that spreads these over several hosts needs each one listed.
+
+`LTI_DYNREG_AUTO_ACTIVATE=true` skips step 4. Use it when your app has no admin
+screen and you trust everything served from the listed origins, including files
+users upload there.
+
+If Moodle cannot be reached from your backend, or you run another LMS that does not
+support Dynamic Registration, register the tool by hand as described below.
+
 ## Step 1 — Register the External Tool in Moodle
 
 **Site administration → Plugins → Activity modules → External tool → Manage tools → configure a tool manually**

@@ -43,6 +43,11 @@ import { createInMemoryGradeLinkStore } from './stores/gradeLinkStore';
 import { createLti11Router } from './legacy/lti11';
 import { registerSendScore } from './grades/sendScore';
 import {
+  createDynamicRegistrationHandler,
+  DEFAULT_DYNAMIC_REGISTRATION_ROUTE,
+  normalizeAllowedOrigins,
+} from './dynamicRegistration';
+import {
   buildAgsLineItemPayload,
   extractAgsEndpoint,
   isAgsGradebookLaunch,
@@ -98,6 +103,16 @@ import { renderDeepLinkLauncher, renderTeacherManagePage } from './deepLinkingUI
 // ltijs is CommonJS-first; keep it simple and typed as any.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const lti: any = require('ltijs').Provider;
+
+/** ltijs skips connecting when the app shares its copy of Mongoose and connected first. */
+function isLtijsMongooseConnected(): boolean {
+  try {
+    const path = require.resolve('mongoose', { paths: [require.resolve('ltijs')] });
+    return require(path).connection.readyState !== 0;
+  } catch {
+    return false;
+  }
+}
 
 // ─── Logger (shared, graceful fallback to console) ───────────────────────────
 
@@ -530,7 +545,17 @@ export async function initLti(
 
   // ── ltijs setup ──────────────────────────────────────────────────────
 
-  const dbConfig = opts.dbPlugin ? { plugin: opts.dbPlugin } : { url: dbUrl };
+  // ltijs always sends these two options. MongoDB driver 4+ ignores them and
+  // driver 7 rejects them; undefined works with both, so a project can override
+  // ltijs's Mongoose with version 9 (see SECURITY.md).
+  const dbConfig = opts.dbPlugin
+    ? { plugin: opts.dbPlugin }
+    : { url: dbUrl, connection: { useNewUrlParser: undefined, useUnifiedTopology: undefined } };
+  if (!opts.dbPlugin && isLtijsMongooseConnected()) {
+    logWarn(
+      '[LTI] The app already connected the copy of Mongoose that ltijs uses, so LTI data goes to that database and LTI_DB_URL is ignored'
+    );
+  }
 
   lti.setup(encryptionKey, dbConfig, {
     appRoute,
@@ -2444,6 +2469,45 @@ export async function initLti(
     }
   }
 
+  // ── Dynamic Registration (one-link setup) ──────────────────────────────
+  // Mounted on the host app before the main mount so it replaces ltijs's own
+  // `/register` route, which answers 403 when its service is not configured.
+  let registrationUrl = 'disabled';
+  if (opts.dynamicRegistration !== false) {
+    const dynReg = opts.dynamicRegistration ?? {};
+    const requestedOrigins =
+      dynReg.allowedOrigins ?? String(process.env.LTI_DYNREG_ALLOWED_ORIGINS ?? '').split(',');
+    const allowedOrigins = normalizeAllowedOrigins(requestedOrigins);
+    if (allowedOrigins.length) {
+      const route = `/${(dynReg.route ?? '').trim().replace(/^\//, '')}`;
+      const path = `${mountPath}${route === '/' ? DEFAULT_DYNAMIC_REGISTRATION_ROUTE : route}`;
+      app.get(
+        path,
+        createDynamicRegistrationHandler(
+          {
+            ...dynReg,
+            toolName:
+              dynReg.toolName?.trim() ||
+              String(process.env.LTI_DYNREG_TOOL_NAME ?? '').trim() ||
+              'LTI Tool',
+            autoActivate: dynReg.autoActivate ?? truthy(process.env.LTI_DYNREG_AUTO_ACTIVATE),
+            getProvider: () => lti,
+            getMountUrl: (req) => `${getToolBaseUrl(req, opts.toolBaseUrl)}${mountPath}`,
+            appRoute,
+            loginRoute,
+            keysetRoute,
+            deepLinking: shouldRegisterDeepLinkHandler(connectMode, !!onNormalizedLaunch),
+            agsEnabled,
+          },
+          allowedOrigins
+        )
+      );
+      registrationUrl = path;
+    } else if (opts.dynamicRegistration) {
+      logWarn('[LTI] dynamicRegistration needs allowedOrigins; one-link setup is disabled');
+    }
+  }
+
   app.use(mountPath, lti.app);
 
   logInfo('[LTI] Enabled', {
@@ -2451,6 +2515,7 @@ export async function initLti(
     loginUrl: `${mountPath}${loginRoute}`,
     keysetUrl: `${mountPath}${keysetRoute}`,
     launchUrl: `${mountPath}${appRoute}`,
+    registrationUrl,
     devMode,
     ltiaas,
     tokenMaxAge,
