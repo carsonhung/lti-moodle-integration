@@ -6,6 +6,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- LTI 1.1/1.0 launches whose URL has a query string (for example
+  `/legacy/launch?unit=7`) are no longer refused with "Signature mismatch" when
+  the platform signs the query parameters as OAuth 1.0a requires. Platforms that
+  repeat the query parameters in the form body still work.
+- The LTI 1.1/1.0 Content-Item return and Basic Outcomes requests now sign the
+  query string of the platform's URL. Moodle's Content-Item return URL has one
+  and Moodle checks it, so its signature could not match before. Requests to a
+  URL without a query are unchanged. `signOAuth1` itself is unchanged.
+
+### Security
+
+- Legacy launch fields are still read from the form body only. OAuth 1.0a does
+  not sign whether a parameter was in the URL or the body, so a launch that needs
+  its query string to match the signature is refused if the query holds an LTI or
+  OAuth field (`user_id`, `roles`, `lis_*`, `custom_*`, `oauth_*` and so on) that
+  the body does not repeat with the same value.
+- A legacy launch is refused when a query parameter differs from the signed copy
+  in the form body.
+
 ## [1.5.0] - 2027-01-02
 
 ### Added

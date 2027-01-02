@@ -11,7 +11,7 @@
  */
 
 import crypto from 'crypto';
-import { computeBodyHash, signOAuth1 } from './oauth1';
+import { computeBodyHash, signOAuth1Url } from './oauth1';
 import { logInfo, logWarn } from '../logger';
 
 const POX_NS = 'http://www.imsglobal.org/services/ltiv1p1/xsd/imsoms_v1p0';
@@ -72,7 +72,7 @@ async function postPox(
   overrides?: OutcomeSignOverrides
 ): Promise<{ status: number; body: string }> {
   const bodyHash = computeBodyHash(xml);
-  const { authorizationHeader } = signOAuth1({
+  const { authorizationHeader } = signOAuth1Url({
     method: 'POST',
     url: creds.serviceUrl,
     consumerKey: creds.consumerKey,

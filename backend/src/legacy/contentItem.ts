@@ -12,7 +12,7 @@
 
 import { escapeHtml } from '../helpers';
 import type { LtiDeepLinkItem } from '../types';
-import { signOAuth1 } from './oauth1';
+import { signOAuth1Url } from './oauth1';
 import { LTI_MESSAGE_TYPE_CONTENT_ITEM_SELECTION } from '../constants';
 
 export interface ContentItemPickerResource {
@@ -174,7 +174,7 @@ export function buildSignedContentItemReturn(params: {
   };
   if (params.data) formParams.data = params.data;
 
-  const { allParams } = signOAuth1({
+  const { allParams } = signOAuth1Url({
     method: 'POST',
     url: params.returnUrl,
     consumerKey: params.consumerKey,
