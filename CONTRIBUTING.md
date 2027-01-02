@@ -43,3 +43,25 @@ versions in step when you change one of them.
 
 By contributing, you agree that your contributions are licensed under the
 [Apache License 2.0](LICENSE), the same license as the project.
+
+## Releasing to npm
+
+For maintainers. The [Publish workflow](.github/workflows/publish.yml) publishes the package when
+its version is not on npm yet, then tags it (`v1.3.1`).
+
+1. In a pull request, bump the version and add its `CHANGELOG.md` heading:
+   `npm version X.Y.Z --no-git-tag-version`. Merge it.
+2. On GitHub, open **Actions > Publish > Run workflow** on `main`. Leave **Publish** off to see
+   what would go out, or tick it to publish.
+3. If a run stops halfway, re-run its failed jobs. Versions already on npm are skipped.
+
+### First-time setup
+
+npm has to trust the workflow once per package. Do this when a release is ready: npm drops the
+trust if nothing is published through it within 2 days.
+
+1. In the repository's **Settings > Environments**, create `npm` and limit its deployment branches
+   to `main`. Add yourself as a required reviewer if you want to approve each release.
+2. With npm 11.17 or later, signed in as a maintainer, run this:
+   `npm trust github lti-moodle-integration --repo carsonhung/lti-moodle-integration --file publish.yml --env npm --allow-publish`
+3. Check that it was saved: `npm trust list lti-moodle-integration`
