@@ -30,6 +30,10 @@ version before reporting, where possible.
   must sit behind your admin authentication. The platform connection test makes
   outbound requests to the URLs an admin enters (only `http`/`https`, no embedded
   credentials), so don't expose it to untrusted users.
+- **Dynamic Registration** (`dynamicRegistration`) is off by default. List only LMS
+  origins you trust, set `toolBaseUrl`, and keep `autoActivate` off unless you have
+  no admin screen: a registered platform can sign in any user by email. Access logs
+  of `/register` contain short-lived registration tokens.
 - Replace the in-memory nonce, grade-link, and AGS sync stores with shared,
   durable ones when you run more than one instance.
 

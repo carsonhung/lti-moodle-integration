@@ -16,6 +16,7 @@ import {
   saveLtiPlatform,
   deleteLtiPlatform,
   testLtiPlatform,
+  updateLtiPlatform,
   type LtiPlatform,
   type LtiConnectionTestResult,
 } from '../api';
@@ -52,6 +53,7 @@ export function LtiPlatformsAdmin() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [platforms, setPlatforms] = useState<LtiPlatform[]>([]);
   const [form, setForm] = useState<PlatformForm>({ ...EMPTY_FORM });
@@ -145,6 +147,20 @@ export function LtiPlatformsAdmin() {
       setError(errText(e, 'Connection test failed.'));
     } finally {
       setTestingKey(null);
+    }
+  }
+
+  async function toggleActive(p: LtiPlatform) {
+    if (!p.platformId) return;
+    setError(null);
+    setTogglingId(p.platformId);
+    try {
+      await updateLtiPlatform({ platformId: p.platformId, active: !p.active });
+      await loadPlatforms();
+    } catch (e: any) {
+      setError(errText(e, 'Failed to update platform.'));
+    } finally {
+      setTogglingId(null);
     }
   }
 
@@ -322,7 +338,10 @@ export function LtiPlatformsAdmin() {
                   return (
                     <Fragment key={key}>
                       <tr>
-                        <td style={styles.td}>{p.name || '-'}</td>
+                        <td style={styles.td}>
+                          {p.name || '-'}{' '}
+                          {p.active === false && <span style={styles.badgeInactive}>Inactive</span>}
+                        </td>
                         <td style={{ ...styles.td, ...styles.mono }}>{p.url || '-'}</td>
                         <td style={{ ...styles.td, ...styles.mono }}>{p.clientId || '-'}</td>
                         <td style={{ ...styles.td, ...styles.mono }}>
@@ -340,6 +359,16 @@ export function LtiPlatformsAdmin() {
                           >
                             <i className="fas fa-plug" /> {testingKey === key ? 'Testing…' : 'Test'}
                           </button>
+                          {p.platformId && typeof p.active === 'boolean' && (
+                            <button
+                              style={styles.btnLink}
+                              disabled={togglingId === p.platformId}
+                              onClick={() => toggleActive(p)}
+                            >
+                              <i className="fas fa-power-off" />{' '}
+                              {p.active ? 'Deactivate' : 'Activate'}
+                            </button>
+                          )}
                           <button style={styles.btnLink} onClick={() => prefill(p)}>
                             <i className="fas fa-pen" /> Edit
                           </button>
@@ -503,6 +532,15 @@ const styles: Record<string, React.CSSProperties> = {
     cursor: 'pointer',
     marginRight: 6,
     fontWeight: 600,
+  },
+  badgeInactive: {
+    display: 'inline-block',
+    padding: '2px 8px',
+    borderRadius: 999,
+    background: '#fef3c7',
+    color: '#92400e',
+    fontSize: 12,
+    fontWeight: 700,
   },
   btnLinkDanger: { color: '#9f1239' },
   connResult: {

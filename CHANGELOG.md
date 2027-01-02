@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **One-link tool setup** (LTI Dynamic Registration): `dynamicRegistration` option or
+  `LTI_DYNREG_ALLOWED_ORIGINS`. An LMS admin pastes `<mountPath>/register` and the
+  tool and platform are registered with each other. Off by default; only LMSs on
+  the allowed origins can register, and a new platform stays inactive until an
+  app admin activates it (or `autoActivate` is set).
+- The Vue and React platform screens mark inactive platforms and can activate or
+  deactivate them.
+
 ## [1.3.1] - 2027-01-01
 
 ### Fixed

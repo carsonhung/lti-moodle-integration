@@ -43,6 +43,11 @@ import { createInMemoryGradeLinkStore } from './stores/gradeLinkStore';
 import { createLti11Router } from './legacy/lti11';
 import { registerSendScore } from './grades/sendScore';
 import {
+  createDynamicRegistrationHandler,
+  DEFAULT_DYNAMIC_REGISTRATION_ROUTE,
+  normalizeAllowedOrigins,
+} from './dynamicRegistration';
+import {
   buildAgsLineItemPayload,
   extractAgsEndpoint,
   isAgsGradebookLaunch,
@@ -2444,6 +2449,45 @@ export async function initLti(
     }
   }
 
+  // ── Dynamic Registration (one-link setup) ──────────────────────────────
+  // Mounted on the host app before the main mount so it replaces ltijs's own
+  // `/register` route, which answers 403 when its service is not configured.
+  let registrationUrl = 'disabled';
+  if (opts.dynamicRegistration !== false) {
+    const dynReg = opts.dynamicRegistration ?? {};
+    const requestedOrigins =
+      dynReg.allowedOrigins ?? String(process.env.LTI_DYNREG_ALLOWED_ORIGINS ?? '').split(',');
+    const allowedOrigins = normalizeAllowedOrigins(requestedOrigins);
+    if (allowedOrigins.length) {
+      const route = `/${(dynReg.route ?? '').trim().replace(/^\//, '')}`;
+      const path = `${mountPath}${route === '/' ? DEFAULT_DYNAMIC_REGISTRATION_ROUTE : route}`;
+      app.get(
+        path,
+        createDynamicRegistrationHandler(
+          {
+            ...dynReg,
+            toolName:
+              dynReg.toolName?.trim() ||
+              String(process.env.LTI_DYNREG_TOOL_NAME ?? '').trim() ||
+              'LTI Tool',
+            autoActivate: dynReg.autoActivate ?? truthy(process.env.LTI_DYNREG_AUTO_ACTIVATE),
+            getProvider: () => lti,
+            getMountUrl: (req) => `${getToolBaseUrl(req, opts.toolBaseUrl)}${mountPath}`,
+            appRoute,
+            loginRoute,
+            keysetRoute,
+            deepLinking: shouldRegisterDeepLinkHandler(connectMode, !!onNormalizedLaunch),
+            agsEnabled,
+          },
+          allowedOrigins
+        )
+      );
+      registrationUrl = path;
+    } else if (opts.dynamicRegistration) {
+      logWarn('[LTI] dynamicRegistration needs allowedOrigins; one-link setup is disabled');
+    }
+  }
+
   app.use(mountPath, lti.app);
 
   logInfo('[LTI] Enabled', {
@@ -2451,6 +2495,7 @@ export async function initLti(
     loginUrl: `${mountPath}${loginRoute}`,
     keysetUrl: `${mountPath}${keysetRoute}`,
     launchUrl: `${mountPath}${appRoute}`,
+    registrationUrl,
     devMode,
     ltiaas,
     tokenMaxAge,
