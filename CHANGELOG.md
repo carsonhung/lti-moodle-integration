@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-Both affect only projects that turned on Dynamic Registration (1.4.0 and 1.5.0).
+Dynamic Registration (only projects that turned it on with 1.4.0 or 1.5.0):
 
 - Registering a known platform again can no longer change it. Before, anyone able to
   serve a file on an allowed origin could replace an active platform's key set address
@@ -26,12 +26,33 @@ Both affect only projects that turned on Dynamic Registration (1.4.0 and 1.5.0).
 your LTI platforms screen, above all its key set address, and remove any you don't know.
 This update doesn't undo an earlier change.
 
+LTI 1.1/1.0 launches:
+
+- Legacy launch fields are still read from the form body only. OAuth 1.0a does
+  not sign whether a parameter was in the URL or the body, so a launch that needs
+  its query string to match the signature is refused if the query holds an LTI or
+  OAuth field (`user_id`, `roles`, `lis_*`, `custom_*`, `oauth_*` and so on) that
+  the body does not repeat with the same value.
+- A legacy launch is refused when a query parameter differs from the signed copy
+  in the form body.
+
 ### Changed
 
 - Each entry in `allowedOrigins` / `LTI_DYNREG_ALLOWED_ORIGINS` now stands for one LMS.
   **If one LMS spreads its issuer and endpoints over several origins, group them** as a
   nested array, or joined with `+` in the env var. An LMS on one origin, such as a
   normal Moodle, needs no change, and platforms already registered keep working.
+
+### Fixed
+
+- LTI 1.1/1.0 launches whose URL has a query string (for example
+  `/legacy/launch?unit=7`) are no longer refused with "Signature mismatch" when
+  the platform signs the query parameters as OAuth 1.0a requires. Platforms that
+  repeat the query parameters in the form body still work.
+- The LTI 1.1/1.0 Content-Item return and Basic Outcomes requests now sign the
+  query string of the platform's URL. Moodle's Content-Item return URL has one
+  and Moodle checks it, so its signature could not match before. Requests to a
+  URL without a query are unchanged. `signOAuth1` itself is unchanged.
 
 ## [1.5.0] - 2027-01-02
 

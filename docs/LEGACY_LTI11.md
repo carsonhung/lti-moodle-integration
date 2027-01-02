@@ -37,6 +37,14 @@ The legacy router mounts at `${mountPath}${legacyMountPath}` (default
 | Consumer key | the key you stored via the consumer admin |
 | Shared secret | the matching secret |
 
+The launch URL may have a query string (`…/legacy/launch?unit=7`). Its parameters
+count towards the OAuth signature but never become launch fields: `user_id`,
+`roles`, `lis_*`, `custom_*` and the rest are read from the form body only. Send
+custom values as LTI custom parameters, because a signed query that holds an LTI
+field the body does not repeat is refused. Some platforms leave the query
+unsigned. Those launches are accepted with a logged warning, so do not use
+`req.query` for access decisions.
+
 ## Consumer store (required)
 
 LTI 1.0a/1.1 has no key discovery — you must hold the shared secret. Implement the
