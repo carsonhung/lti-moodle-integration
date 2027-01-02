@@ -89,6 +89,13 @@ function buildBaseStringFromPairs(
   ].join('&');
 }
 
+/** The decoded query parameters of a URL or request path, repeats included. Internal. */
+export function parseUrlQuery(url: string): Array<[string, string]> {
+  const withoutFragment = url.split('#', 1)[0];
+  const start = withoutFragment.indexOf('?');
+  return start < 0 ? [] : [...new URLSearchParams(withoutFragment.slice(start + 1))];
+}
+
 /** HMAC-SHA1 signing key: `percentEncode(consumerSecret)&percentEncode(tokenSecret)`. */
 function signingKey(consumerSecret: string, tokenSecret = ''): string {
   return `${percentEncode(consumerSecret)}&${percentEncode(tokenSecret)}`;
@@ -228,8 +235,27 @@ export interface OAuth1SignResult {
  * form-encoded POST such as the Content-Item return) and an `Authorization`
  * header (for the Outcomes XML POST, where the body is hashed via
  * `oauth_body_hash` instead of being mixed into the signature params).
+ *
+ * A query string in `url` is NOT signed unless the caller also passes it in
+ * `params`.
  */
 export function signOAuth1(input: OAuth1SignInput): OAuth1SignResult {
+  return signWithQuery(input, []);
+}
+
+/**
+ * {@link signOAuth1}, but the query string in `input.url` is signed too, as
+ * RFC 5849 §3.4.1.3 requires. The query stays in the URL and is not added to the
+ * returned params. Internal; not exported by the package.
+ */
+export function signOAuth1Url(input: OAuth1SignInput): OAuth1SignResult {
+  return signWithQuery(input, parseUrlQuery(input.url));
+}
+
+function signWithQuery(
+  input: OAuth1SignInput,
+  query: Array<[string, string]>
+): OAuth1SignResult {
   const ts = input.nowSeconds ?? Math.floor(Date.now() / 1000);
   const nonce = input.nonce ?? crypto.randomBytes(16).toString('hex');
 
@@ -243,7 +269,10 @@ export function signOAuth1(input: OAuth1SignInput): OAuth1SignResult {
   if (input.bodyHash) oauthParams.oauth_body_hash = input.bodyHash;
 
   const allForBase: Record<string, string> = { ...(input.params ?? {}), ...oauthParams };
-  const baseString = buildBaseString(input.method, input.url, allForBase);
+  const baseString = buildBaseStringFromPairs(input.method, input.url, [
+    ...Object.entries(allForBase),
+    ...query,
+  ]);
   const signature = signBaseString(baseString, input.consumerSecret);
 
   oauthParams.oauth_signature = signature;

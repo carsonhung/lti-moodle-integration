@@ -15,6 +15,7 @@
  */
 
 import {
+  parseUrlQuery,
   verifyOAuth1RequestWithQuery,
   type OAuth1VerifyInput,
   type OAuth1VerifyResult,
@@ -28,11 +29,6 @@ export interface LaunchSignatureResult extends OAuth1VerifyResult {
   unsignedQueryNames?: string[];
 }
 
-function parseQuery(requestUrl: string): Array<[string, string]> {
-  const start = requestUrl.indexOf('?');
-  return start < 0 ? [] : [...new URLSearchParams(requestUrl.slice(start + 1))];
-}
-
 /** Consumers disagree on whether `+` in a query is a space; treat both alike. */
 const sameValue = (a: string, b: string) => a.replace(/\+/g, ' ') === b.replace(/\+/g, ' ');
 
@@ -41,7 +37,7 @@ export function verifyLaunchSignature(
   input: OAuth1VerifyInput,
   requestUrl: string
 ): LaunchSignatureResult {
-  const query = parseQuery(requestUrl);
+  const query = parseUrlQuery(requestUrl);
   const bodyOnly = verifyOAuth1RequestWithQuery(input, []);
   if (query.length === 0) return bodyOnly;
 

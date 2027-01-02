@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/legacy/launch?unit=7`) are no longer refused with "Signature mismatch" when
   the platform signs the query parameters as OAuth 1.0a requires. Platforms that
   repeat the query parameters in the form body still work.
+- The LTI 1.1/1.0 Content-Item return and Basic Outcomes requests now sign the
+  query string of the platform's URL. Moodle's Content-Item return URL has one
+  and Moodle checks it, so its signature could not match before. Requests to a
+  URL without a query are unchanged. `signOAuth1` itself is unchanged.
 
 ### Security
 
