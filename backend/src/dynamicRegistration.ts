@@ -77,6 +77,29 @@ function requireAllowedUrl(value: unknown, label: string, allowed: readonly stri
   return raw;
 }
 
+/**
+ * Rebuild a request-supplied URL so its host comes from the configured list and
+ * the rest is re-encoded, never reusing the caller's string for the request.
+ */
+function pinToAllowedOrigin(value: string, allowed: readonly string[]): string {
+  const url = new URL(value);
+  const origin = allowed.find((candidate) => candidate === url.origin);
+  if (!origin) throw new RegistrationError('The LMS address is not accepted by this tool.', 403);
+  let path: string;
+  try {
+    path = url.pathname
+      .split('/')
+      .map((segment) => encodeURIComponent(decodeURIComponent(segment)))
+      .join('/');
+  } catch {
+    throw new RegistrationError('The LMS provided an invalid configuration address.');
+  }
+  const query = [...url.searchParams]
+    .map(([key, item]) => `${encodeURIComponent(key)}=${encodeURIComponent(item)}`)
+    .join('&');
+  return `${origin}${path}${query ? `?${query}` : ''}`;
+}
+
 async function requestJson(url: string, label: string, init: RequestInit = {}): Promise<any> {
   let response: Response;
   try {
@@ -150,9 +173,8 @@ async function registerWithPlatform(
   allowed: readonly string[],
   req: express.Request
 ): Promise<{ active: boolean }> {
-  const configurationUrl = requireAllowedUrl(
-    req.query.openid_configuration,
-    'configuration address',
+  const configurationUrl = pinToAllowedOrigin(
+    requireAllowedUrl(req.query.openid_configuration, 'configuration address', allowed),
     allowed
   );
   const registrationToken =

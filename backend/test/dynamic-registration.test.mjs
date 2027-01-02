@@ -57,6 +57,7 @@ let tool;
 let requests;
 let configuration;
 let clientId;
+let configQuery;
 
 before(async () => {
   const log = (...args) => logs.push(JSON.stringify(args));
@@ -65,6 +66,10 @@ before(async () => {
   const lmsApp = express();
   lmsApp.use(express.json());
   lmsApp.get('/config', (_req, res) => res.json(configuration));
+  lmsApp.get('/my%20site/config.php', (req, res) => {
+    configQuery = req.query;
+    res.json(configuration);
+  });
   lmsApp.get('/moved', (_req, res) => res.redirect('/config'));
   lmsApp.get('/broken', (_req, res) => res.send('<html>'));
   lmsApp.post('/register', (req, res) => {
@@ -219,6 +224,13 @@ test('a configuration address outside the allowed origins is never fetched', asy
     other.server.close();
     other.server.closeAllConnections();
   }
+});
+
+test('the configuration address keeps its path and query', async () => {
+  const url = `${lms.origin}/my%20site/config.php?id=a%26b&next=%2Fx`;
+  assert.equal((await register(url)).status, 200);
+  assert.deepEqual({ ...configQuery }, { id: 'a&b', next: '/x' });
+  assert.equal((await register(`${lms.origin}/%E0%A4%A`)).status, 400);
 });
 
 test('every address in the configuration must be on an allowed origin', async () => {
