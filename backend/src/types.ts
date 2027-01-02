@@ -1027,4 +1027,39 @@ export interface LtiInitOptions {
   agsSyncStore?: LtiAgsSyncStore;
   /** Publish attempts per submission before a record is marked `failed`. Default 5. */
   agsMaxAttempts?: number;
+
+  // ── LTI Dynamic Registration ───────────────────────────────────────────
+
+  /**
+   * Let an LMS admin set the tool up from one link, `${mountPath}/register`.
+   * Off unless `allowedOrigins` is set (env: `LTI_DYNREG_ALLOWED_ORIGINS`).
+   * `false` turns it off even when the env vars are set.
+   */
+  dynamicRegistration?: LtiDynamicRegistrationOptions | false;
+}
+
+export interface LtiDynamicRegistrationOptions {
+  /** Tool name shown in the LMS (env: `LTI_DYNREG_TOOL_NAME`). */
+  toolName?: string;
+  /**
+   * Origins of the LMSs that may register, e.g. `https://moodle.example.com`
+   * (env: `LTI_DYNREG_ALLOWED_ORIGINS`, comma-separated). The LMS's issuer and
+   * all its endpoints must be on one of these. A registered LMS can sign in any
+   * user by email, so list only LMSs you trust.
+   */
+  allowedOrigins?: string[];
+  /**
+   * Accept launches from a newly registered LMS straight away (env:
+   * `LTI_DYNREG_AUTO_ACTIVATE`). Default `false`: an app admin activates it first,
+   * through `createLtiAdminRouter` or the platforms screen.
+   */
+  autoActivate?: boolean;
+  /** Tool description shown in the LMS. */
+  description?: string;
+  /** Absolute URL of the tool's icon. */
+  logoUrl?: string;
+  /** Custom parameters the LMS should send with every launch. */
+  customParameters?: Record<string, string>;
+  /** Path under `mountPath`. Default `/register`. */
+  route?: string;
 }

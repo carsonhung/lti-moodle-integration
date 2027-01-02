@@ -122,7 +122,10 @@
           <tbody>
             <template v-for="p in platforms" :key="p.platformId || `${p.url}-${p.clientId}`">
               <tr>
-                <td>{{ p.name || '-' }}</td>
+                <td>
+                  {{ p.name || '-' }}
+                  <span v-if="p.active === false" class="badge-inactive">Inactive</span>
+                </td>
                 <td class="mono">{{ p.url || '-' }}</td>
                 <td class="mono">{{ p.clientId || '-' }}</td>
                 <td class="mono">{{ p.authenticationEndpoint || '-' }}</td>
@@ -136,6 +139,15 @@
                   >
                     <i class="fas fa-plug"></i>
                     {{ testingKey === rowKey(p) ? 'Testing…' : 'Test' }}
+                  </button>
+                  <button
+                    v-if="p.platformId && typeof p.active === 'boolean'"
+                    class="btn-link"
+                    :disabled="togglingId === p.platformId"
+                    @click="toggleActive(p)"
+                  >
+                    <i class="fas fa-power-off"></i>
+                    {{ p.active ? 'Deactivate' : 'Activate' }}
                   </button>
                   <button class="btn-link" @click="prefill(p)">
                     <i class="fas fa-pen"></i> Edit
@@ -169,6 +181,7 @@ import {
   saveLtiPlatform,
   deleteLtiPlatform,
   testLtiPlatform,
+  updateLtiPlatform,
   type LtiPlatform,
   type LtiConnectionTestResult,
 } from '../api';
@@ -177,6 +190,7 @@ import ConnectionResult from '../components/LtiConnectionResult.vue';
 const loading = ref(false);
 const saving = ref(false);
 const deletingId = ref<string | null>(null);
+const togglingId = ref<string | null>(null);
 const error = ref<string | null>(null);
 const platforms = ref<LtiPlatform[]>([]);
 const testingKey = ref<string | null>(null);
@@ -288,6 +302,20 @@ async function testRow(p: LtiPlatform) {
     error.value = e?.response?.data?.message || e?.message || 'Connection test failed.';
   } finally {
     testingKey.value = null;
+  }
+}
+
+async function toggleActive(p: LtiPlatform) {
+  if (!p.platformId) return;
+  error.value = null;
+  togglingId.value = p.platformId;
+  try {
+    await updateLtiPlatform({ platformId: p.platformId, active: !p.active });
+    await loadPlatforms();
+  } catch (e: any) {
+    error.value = e?.response?.data?.message || e?.message || 'Failed to update platform.';
+  } finally {
+    togglingId.value = null;
   }
 }
 
@@ -407,5 +435,14 @@ onMounted(() => {
   font-weight: 600;
 }
 .btn-link.danger { color: #9f1239; }
+.badge-inactive {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 700;
+}
 .btn-link:disabled { opacity: 0.5; cursor: not-allowed; }
 </style>
