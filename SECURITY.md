@@ -32,7 +32,8 @@ version before reporting, where possible.
   credentials), so don't expose it to untrusted users.
 - **Dynamic Registration** (`dynamicRegistration`) is off by default. List only LMS
   origins you trust, set `toolBaseUrl`, and keep `autoActivate` off unless you have
-  no admin screen: a registered platform can sign in any user by email. Access logs
+  no admin screen: a registered platform can sign in any user by email. Group
+  several origins into one entry only when they belong to the same LMS. Access logs
   of `/register` contain short-lived registration tokens.
 - Replace the in-memory nonce, grade-link, and AGS sync stores with shared,
   durable ones when you run more than one instance.

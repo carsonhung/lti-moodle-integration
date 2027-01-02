@@ -6,6 +6,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] - 2027-01-02
+
+### Security
+
+Dynamic Registration (only projects that turned it on with 1.4.0 or 1.5.0):
+
+- Registering a known platform again can no longer change it. Before, anyone able to
+  serve a file on an allowed origin could replace an active platform's key set address
+  and sign in as any user. A registration with other addresses is now refused (409) and
+  the stored platform is left as it was.
+- An LMS can no longer register with the issuer or endpoints of another allowed LMS, or
+  with the token audience of any other LMS the tool knows, including one added by hand.
+- `autoActivate` no longer activates a new registration from the site of a known LMS when
+  its issuer or addresses differ from those of the active platform, or when an admin
+  deactivated it.
+
+**If you turned Dynamic Registration on with 1.4.0 or 1.5.0**, check every platform in
+your LTI platforms screen, above all its key set address, and remove any you don't know.
+This update doesn't undo an earlier change.
+
+LTI 1.1/1.0 launches:
+
+- Legacy launch fields are still read from the form body only. OAuth 1.0a does
+  not sign whether a parameter was in the URL or the body, so a launch that needs
+  its query string to match the signature is refused if the query holds an LTI or
+  OAuth field (`user_id`, `roles`, `lis_*`, `custom_*`, `oauth_*` and so on) that
+  the body does not repeat with the same value.
+- A legacy launch is refused when a query parameter differs from the signed copy
+  in the form body.
+
+### Changed
+
+- Each entry in `allowedOrigins` / `LTI_DYNREG_ALLOWED_ORIGINS` now stands for one LMS.
+  **If one LMS spreads its issuer and endpoints over several origins, group them** as a
+  nested array, or joined with `+` in the env var. An LMS on one origin, such as a
+  normal Moodle, needs no change, and platforms already registered keep working.
+
 ### Fixed
 
 - LTI 1.1/1.0 launches whose URL has a query string (for example
@@ -16,16 +53,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   query string of the platform's URL. Moodle's Content-Item return URL has one
   and Moodle checks it, so its signature could not match before. Requests to a
   URL without a query are unchanged. `signOAuth1` itself is unchanged.
-
-### Security
-
-- Legacy launch fields are still read from the form body only. OAuth 1.0a does
-  not sign whether a parameter was in the URL or the body, so a launch that needs
-  its query string to match the signature is refused if the query holds an LTI or
-  OAuth field (`user_id`, `roles`, `lis_*`, `custom_*`, `oauth_*` and so on) that
-  the body does not repeat with the same value.
-- A legacy launch is refused when a query parameter differs from the signed copy
-  in the form body.
 
 ## [1.5.0] - 2027-01-02
 
@@ -288,7 +315,8 @@ Pre-release history; 1.2.0 is the first public release.
   adapters, and Vue 3 / React 18 frontend components sharing one
   framework-neutral `api.ts`.
 
-[Unreleased]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.5.1...HEAD
+[1.5.1]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.3.0...v1.3.1
