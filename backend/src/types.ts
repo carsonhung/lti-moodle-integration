@@ -1053,8 +1053,9 @@ export interface LtiDynamicRegistrationOptions {
   /**
    * Accept launches from a newly registered LMS straight away (env:
    * `LTI_DYNREG_AUTO_ACTIVATE`). Default `false`: an app admin activates it first,
-   * through `createLtiAdminRouter` or the platforms screen. A known LMS that
-   * registers again with other addresses always waits for an admin.
+   * through `createLtiAdminRouter` or the platforms screen. A registration
+   * from the site of a known LMS with another issuer or other addresses always
+   * waits for an admin.
    */
   autoActivate?: boolean;
   /** Tool description shown in the LMS. */

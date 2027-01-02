@@ -479,3 +479,56 @@ test('auto-activation does not cover a known LMS with other addresses', async ()
   clientId = 'client-4';
   assert.match((await auto()).body, /Registration received/);
 });
+
+test('auto-activation does not cover another issuer address on the site of a known LMS', async () => {
+  const auto = () => registerDirectly([[lms.origin, otherLms.origin]], { autoActivate: true });
+  await auto();
+  configuration.jwks_uri = `${lms.origin}/uploads/certs`;
+  for (const issuer of [`${lms.origin}/`, `${lms.origin}/uploads`, `${lms.origin}/?x`, otherLms.origin]) {
+    clientId = `client-${issuer}`;
+    configuration.issuer = issuer;
+    assert.match((await auto()).body, /Registration received/, issuer);
+    const query = new URLSearchParams({
+      iss: issuer,
+      client_id: clientId,
+      login_hint: '1',
+      target_link_uri: 'https://tool.example/api/lti/launch',
+    });
+    const started = await fetch(`${tool.origin}/api/lti/login?${query}`, { redirect: 'manual' });
+    assert.equal(started.status, 401, issuer);
+  }
+});
+
+test('an LMS cannot name an LMS that was added by hand as its token audience', async () => {
+  const provider = getLtiProvider();
+  const addByHand = (url, authorizationServer) =>
+    provider.registerPlatform(
+      {
+        url,
+        name: 'Added by hand',
+        clientId: 'by-hand',
+        authenticationEndpoint: `${url}/auth`,
+        accesstokenEndpoint: `${url}/token`,
+        authorizationServer,
+        authConfig: { method: 'JWK_SET', key: `${url}/certs` },
+      },
+      provider.getPlatform.bind(provider),
+      undefined,
+      provider.Database
+    );
+  await addByHand('https://by-hand.example');
+  await addByHand('https://by-name.example', 'urn:token-audience');
+
+  for (const audience of ['https://by-hand.example/token', 'https://by-hand.example', 'urn:token-audience']) {
+    configuration.authorization_server = audience;
+    assert.equal((await register()).status, 403, audience);
+  }
+  assert.equal(requests.length, 0);
+  assert.equal(db.data.platform.length, 2);
+
+  // An audience that belongs to no other LMS is fine, also when registering again.
+  configuration.authorization_server = 'https://tokens.example/audience';
+  assert.equal((await register()).status, 200);
+  assert.equal((await register()).status, 200);
+  assert.equal(db.data.platform.length, 3);
+});

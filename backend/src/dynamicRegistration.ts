@@ -218,12 +218,68 @@ async function changedAddresses(stored: any, found: PlatformAddresses): Promise<
   return pairs.filter(([, before, now]) => before !== now).map(([name]) => name);
 }
 
-/** Whether `autoActivate` may cover this registration of an LMS. */
-async function mayAutoActivate(lti: any, issuer: string, found: PlatformAddresses): Promise<boolean> {
-  const sameIssuer: any[] = (await lti.getPlatform(issuer)) || [];
-  if (!sameIssuer.length) return true;
-  for (const stored of sameIssuer) {
-    if ((await stored.platformActive()) && !(await changedAddresses(stored, found)).length) return true;
+function originOf(value: unknown): string | undefined {
+  try {
+    return new URL(safeStr(value)).origin;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The origins a stored platform uses, its issuer's first. */
+async function storedOrigins(stored: any): Promise<Array<string | undefined>> {
+  return [
+    await stored.platformUrl(),
+    await stored.platformAuthenticationEndpoint(),
+    await stored.platformAccessTokenEndpoint(),
+    (await stored.platformAuthConfig())?.key,
+  ].map(originOf);
+}
+
+/**
+ * Whether `autoActivate` may cover this registration. An LMS is known by its
+ * origins, not its exact issuer: anyone who can put files on its site can also
+ * claim an issuer such as `https://lms.example.com/files`.
+ */
+async function mayAutoActivate(
+  lti: any,
+  issuer: string,
+  found: PlatformAddresses,
+  lmsOrigins: readonly string[]
+): Promise<boolean> {
+  let known = false;
+  for (const stored of await lti.getAllPlatforms()) {
+    if (!(await storedOrigins(stored)).some((origin) => origin && lmsOrigins.includes(origin))) continue;
+    known = true;
+    if (
+      (await stored.platformUrl()) === issuer &&
+      (await stored.platformActive()) &&
+      !(await changedAddresses(stored, found)).length
+    ) {
+      return true;
+    }
+  }
+  return !known;
+}
+
+/**
+ * Whether a token audience belongs to another stored LMS, such as one an admin
+ * added by hand. Accepting it would let this LMS reuse the tool's signed token
+ * requests there.
+ */
+async function isAudienceOfAnotherLms(
+  lti: any,
+  audience: string,
+  lmsOrigins: readonly string[]
+): Promise<boolean> {
+  const audienceOrigin = originOf(audience);
+  if (audienceOrigin && lmsOrigins.includes(audienceOrigin)) return false;
+  for (const stored of await lti.getAllPlatforms()) {
+    const origins = await storedOrigins(stored);
+    if (origins[0] && lmsOrigins.includes(origins[0])) continue;
+    if (audience === (await stored.platformAuthorizationServer())) return true;
+    // Opaque origins (urn: and the like) are all "null".
+    if (audienceOrigin && audienceOrigin !== 'null' && origins.includes(audienceOrigin)) return true;
   }
   return false;
 }
@@ -264,6 +320,15 @@ async function registerWithPlatform(
   ) {
     address(authorizationServer, 'authorization server');
   }
+  const lmsOrigins = candidates.flat();
+  const lti = config.getProvider();
+  if (authorizationServer && (await isAudienceOfAnotherLms(lti, authorizationServer, lmsOrigins))) {
+    logWarn('[LTI] Dynamic registration: token audience belongs to another platform', {
+      issuer,
+      authorizationServer,
+    });
+    throw new RegistrationError('The authorization server belongs to another LMS this tool knows.', 403);
+  }
 
   const registered = await requestJson(registrationEndpoint, 'registration', {
     method: 'POST',
@@ -277,7 +342,6 @@ async function registerWithPlatform(
   const clientId = typeof registered.client_id === 'string' ? registered.client_id.trim() : '';
   if (!clientId) throw new RegistrationError('The LMS did not return a client ID.', 502);
 
-  const lti = config.getProvider();
   const existing = await lti.getPlatform(issuer, clientId);
   const addresses = { authenticationEndpoint, accesstokenEndpoint, keysetUrl, authorizationServer };
   if (existing) {
@@ -301,7 +365,8 @@ async function registerWithPlatform(
     return { active };
   }
 
-  const active = config.autoActivate === true && (await mayAutoActivate(lti, issuer, addresses));
+  const active =
+    config.autoActivate === true && (await mayAutoActivate(lti, issuer, addresses, lmsOrigins));
   const product = safeStr(platform[PLATFORM_CONFIGURATION_CLAIM]?.product_family_code).trim();
   const saved = await lti.registerPlatform(
     {

@@ -85,9 +85,9 @@ moved, change the addresses in your app's LTI platforms screen.
 
 `LTI_DYNREG_AUTO_ACTIVATE=true` skips step 4. Use it when your app has no admin
 screen and you trust everything served from the listed origins, including files
-users upload there. A new registration of an LMS you already have still waits for
-step 4 when its addresses differ from those of the active platform, or when you
-deactivated that platform.
+users upload there. A new registration from the site of an LMS you already have still
+waits for step 4 when its issuer or addresses differ from those of the active platform,
+or when you deactivated that platform. This includes a second Moodle on the same host.
 
 If Moodle cannot be reached from your backend, or you run another LMS that does not
 support Dynamic Registration, register the tool by hand as described below.

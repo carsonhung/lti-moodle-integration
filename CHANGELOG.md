@@ -14,10 +14,15 @@ Both affect only projects that turned on Dynamic Registration (1.4.0 and 1.5.0).
   serve a file on an allowed origin could replace an active platform's key set address
   and sign in as any user. A registration with other addresses is now refused (409) and
   the stored platform is left as it was.
-- An LMS can no longer register with the issuer, endpoints or token audience of another
-  allowed LMS.
-- `autoActivate` no longer activates a new registration of a known LMS when its
-  addresses differ from those of the active platform, or when an admin deactivated it.
+- An LMS can no longer register with the issuer or endpoints of another allowed LMS, or
+  with the token audience of any other LMS the tool knows, including one added by hand.
+- `autoActivate` no longer activates a new registration from the site of a known LMS when
+  its issuer or addresses differ from those of the active platform, or when an admin
+  deactivated it.
+
+**If you turned Dynamic Registration on with 1.4.0 or 1.5.0**, check every platform in
+your LTI platforms screen, above all its key set address, and remove any you don't know.
+This update doesn't undo an earlier change.
 
 ### Changed
 
