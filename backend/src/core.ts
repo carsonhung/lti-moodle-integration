@@ -104,6 +104,16 @@ import { renderDeepLinkLauncher, renderTeacherManagePage } from './deepLinkingUI
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const lti: any = require('ltijs').Provider;
 
+/** ltijs skips connecting when the app shares its copy of Mongoose and connected first. */
+function isLtijsMongooseConnected(): boolean {
+  try {
+    const path = require.resolve('mongoose', { paths: [require.resolve('ltijs')] });
+    return require(path).connection.readyState !== 0;
+  } catch {
+    return false;
+  }
+}
+
 // ─── Logger (shared, graceful fallback to console) ───────────────────────────
 
 export { setLtiLogger } from './logger';
@@ -535,7 +545,17 @@ export async function initLti(
 
   // ── ltijs setup ──────────────────────────────────────────────────────
 
-  const dbConfig = opts.dbPlugin ? { plugin: opts.dbPlugin } : { url: dbUrl };
+  // ltijs always sends these two options. MongoDB driver 4+ ignores them and
+  // driver 7 rejects them; undefined works with both, so a project can override
+  // ltijs's Mongoose with version 9 (see SECURITY.md).
+  const dbConfig = opts.dbPlugin
+    ? { plugin: opts.dbPlugin }
+    : { url: dbUrl, connection: { useNewUrlParser: undefined, useUnifiedTopology: undefined } };
+  if (!opts.dbPlugin && isLtijsMongooseConnected()) {
+    logWarn(
+      '[LTI] The app already connected the copy of Mongoose that ltijs uses, so LTI data goes to that database and LTI_DB_URL is ignored'
+    );
+  }
 
   lti.setup(encryptionKey, dbConfig, {
     appRoute,

@@ -37,6 +37,33 @@ version before reporting, where possible.
 - Replace the in-memory nonce, grade-link, and AGS sync stores with shared,
   durable ones when you run more than one instance.
 
+## MongoDB driver alerts
+
+`npm audit` reports a critical alert
+([GHSA-qmhq-mh7j-xr7c](https://github.com/advisories/GHSA-qmhq-mh7j-xr7c)) in the
+MongoDB driver that `ltijs` 5 installs. It only affects `mongodb+srv://` addresses.
+Using a `mongodb://` address that lists the hosts avoids it. Projects that pass a
+`dbPlugin` don't use this driver for LTI data.
+
+To use the patched driver, use version 1.5.0 or later of this package and add an
+override to **your project's** `package.json`. Earlier releases fail to connect with it.
+The patched driver needs MongoDB server 4.4 or newer.
+
+| Your project | Add to `package.json` |
+| --- | --- |
+| Doesn't list `mongoose` | `"overrides": { "mongoose": "^9.14.2" }` |
+| Lists `mongoose` 8 | `"overrides": { "ltijs": { "mongoose": "^9.14.2" } }` |
+| Lists `mongoose` 9 | `"overrides": { "mongoose": "$mongoose" }` |
+
+Run `npm install`, then `npm ls mongoose` to check that `ltijs` has version 9. If
+your project lists `mongoose` 8, your own copy stays on the older driver until you
+upgrade it.
+
+**If your project lists `mongoose` 9**, `ltijs` then shares your app's connection. If
+your app connects first, LTI data goes to your app's database and `LTI_DB_URL` is
+ignored; a warning is logged. If LTI data is in a different database now, existing
+platform registrations would not be found, so move that data first or skip the override.
+
 ## Scope
 
 In scope: launch and token validation, OAuth 1.0a verification and replay

@@ -6,6 +6,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2027-01-02
+
+### Added
+
+- Projects can run `ltijs` on Mongoose 9, which has the patched MongoDB driver, by
+  adding an override. Nothing changes without one. See "MongoDB driver alerts" in
+  `SECURITY.md`.
+- A warning when the app and `ltijs` share a Mongoose connection, so `LTI_DB_URL` is
+  ignored.
+
+### Changed
+
+- The optional `mongoose` dependency also accepts version 9. Projects that list
+  `mongoose` themselves keep their version.
+
 ## [1.4.0] - 2027-01-02
 
 ### Added
@@ -252,7 +267,8 @@ Pre-release history; 1.2.0 is the first public release.
   adapters, and Vue 3 / React 18 frontend components sharing one
   framework-neutral `api.ts`.
 
-[Unreleased]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.2.1...v1.3.0
