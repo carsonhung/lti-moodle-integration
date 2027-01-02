@@ -293,7 +293,8 @@ Copy [`.env.example`](.env.example) and set at least:
 - `LTI_ENABLED=true`
 - `LTI_ENCRYPTION_KEY`: a stable random string `ltijs` uses to encrypt platform
   credentials. If it changes, existing registrations can no longer be read.
-- `LTI_DB_URL`: MongoDB connection string for `ltijs`.
+- `LTI_DB_URL`: MongoDB connection string for `ltijs`. Prefer `mongodb://` to
+  `mongodb+srv://`; see [MongoDB driver alerts](SECURITY.md#mongodb-driver-alerts).
 - `APP_URL`: your public HTTPS URL.
 
 Then register the tool in Moodle (**Site administration › Plugins › Activity

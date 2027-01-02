@@ -6,6 +6,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Projects can run `ltijs` on Mongoose 9, which has the patched MongoDB driver, by
+  adding an override. Nothing changes without one. See "MongoDB driver alerts" in
+  `SECURITY.md`.
+- A warning when the app and `ltijs` share a Mongoose connection, so `LTI_DB_URL` is
+  ignored.
+
+### Changed
+
+- The optional `mongoose` dependency also accepts version 9. Projects that list
+  `mongoose` themselves keep their version.
+
 ## [1.4.0] - 2027-01-02
 
 ### Added
