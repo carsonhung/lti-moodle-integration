@@ -67,12 +67,27 @@ when `LTI_AGS_ENABLED=true`, and offers **Select content** in `deep-linking` mod
 Check these in the tool's Moodle settings, then continue with step 3.
 
 **Keep the allowed list short.** A registered LMS can sign in any user by email, so
-list only LMSs you trust. The LMS's issuer and every endpoint must be on a listed
-origin. An LMS that spreads these over several hosts needs each one listed.
+list only LMSs you trust. Each entry is one LMS, and its issuer and every endpoint
+must be on that entry's origin, so one listed LMS cannot register as another. For an
+LMS that spreads these over several hosts, join them into one entry with `+`:
+
+```env
+LTI_DYNREG_ALLOWED_ORIGINS=https://moodle.example.com,https://lms.example.com+https://auth.example.com
+```
+
+In code, use a nested array:
+`allowedOrigins: ['https://moodle.example.com', ['https://lms.example.com', 'https://auth.example.com']]`.
+
+**Registering again never changes a platform.** If a registered LMS comes back with the
+same client ID but another endpoint or key set address, the tool refuses it ("already
+registered with other details") and the stored platform keeps working. If the LMS really
+moved, change the addresses in your app's LTI platforms screen.
 
 `LTI_DYNREG_AUTO_ACTIVATE=true` skips step 4. Use it when your app has no admin
 screen and you trust everything served from the listed origins, including files
-users upload there.
+users upload there. A new registration of an LMS you already have still waits for
+step 4 when its addresses differ from those of the active platform, or when you
+deactivated that platform.
 
 If Moodle cannot be reached from your backend, or you run another LMS that does not
 support Dynamic Registration, register the tool by hand as described below.

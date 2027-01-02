@@ -1043,15 +1043,18 @@ export interface LtiDynamicRegistrationOptions {
   toolName?: string;
   /**
    * Origins of the LMSs that may register, e.g. `https://moodle.example.com`
-   * (env: `LTI_DYNREG_ALLOWED_ORIGINS`, comma-separated). The LMS's issuer and
-   * all its endpoints must be on one of these. A registered LMS can sign in any
-   * user by email, so list only LMSs you trust.
+   * (env: `LTI_DYNREG_ALLOWED_ORIGINS`, comma-separated). Each entry is one LMS,
+   * whose issuer and endpoints must all be on it. Group the origins of an LMS that
+   * uses several: `['https://lms.example.com', 'https://auth.example.com']` as one
+   * entry, or `https://lms.example.com+https://auth.example.com` in the env var.
+   * A registered LMS can sign in any user by email, so list only LMSs you trust.
    */
-  allowedOrigins?: string[];
+  allowedOrigins?: Array<string | string[]>;
   /**
    * Accept launches from a newly registered LMS straight away (env:
    * `LTI_DYNREG_AUTO_ACTIVATE`). Default `false`: an app admin activates it first,
-   * through `createLtiAdminRouter` or the platforms screen.
+   * through `createLtiAdminRouter` or the platforms screen. A known LMS that
+   * registers again with other addresses always waits for an admin.
    */
   autoActivate?: boolean;
   /** Tool description shown in the LMS. */

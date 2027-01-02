@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import test, { after, before, beforeEach } from 'node:test';
+import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 
 // Runs the real initLti + ltijs against an in-memory database and a stand-in LMS
 // that answers like Moodle's openid-configuration.php / openid-registration.php.
@@ -53,6 +54,8 @@ const listen = (app) =>
 const db = memoryDb();
 const logs = [];
 let lms;
+let otherLms;
+let keys;
 let tool;
 let requests;
 let configuration;
@@ -63,6 +66,13 @@ before(async () => {
   const log = (...args) => logs.push(JSON.stringify(args));
   setLtiLogger({ info: log, warn: log, error: log });
 
+  // The LMS's own key, and the key of someone who can only put files on its origin.
+  keys = {};
+  for (const name of ['certs', 'uploads']) {
+    const { publicKey, privateKey } = await generateKeyPair('RS256', { extractable: true });
+    keys[name] = { privateKey, jwk: { ...(await exportJWK(publicKey)), kid: name, alg: 'RS256', use: 'sig' } };
+  }
+
   const lmsApp = express();
   lmsApp.use(express.json());
   lmsApp.get('/config', (_req, res) => res.json(configuration));
@@ -70,6 +80,8 @@ before(async () => {
     configQuery = req.query;
     res.json(configuration);
   });
+  lmsApp.get('/certs', (_req, res) => res.json({ keys: [keys.certs.jwk] }));
+  lmsApp.get('/uploads/certs', (_req, res) => res.json({ keys: [keys.uploads.jwk] }));
   lmsApp.get('/moved', (_req, res) => res.redirect('/config'));
   lmsApp.get('/broken', (_req, res) => res.send('<html>'));
   lmsApp.post('/register', (req, res) => {
@@ -78,6 +90,7 @@ before(async () => {
     return res.json({ ...req.body, client_id: clientId });
   });
   lms = await listen(lmsApp);
+  otherLms = await listen(lmsApp);
 
   process.env.LTI_ENABLED = 'true';
   const app = express();
@@ -98,7 +111,7 @@ before(async () => {
       agsEnabled: true,
       dynamicRegistration: {
         toolName: 'Demo Tool',
-        allowedOrigins: [`${lms.origin}/some/path`],
+        allowedOrigins: [`${lms.origin}/some/path`, otherLms.origin],
         customParameters: { staff_id: '$Person.sourcedId' },
       },
     }
@@ -108,7 +121,7 @@ before(async () => {
 });
 
 after(() => {
-  for (const { server } of [lms, tool]) {
+  for (const { server } of [lms, otherLms, tool]) {
     server.close();
     server.closeAllConnections();
   }
@@ -192,15 +205,112 @@ test('a new platform cannot launch until an app admin activates it', async () =>
   assert.ok(launched.headers.get('location').startsWith(`${lms.origin}/auth?`));
 });
 
-test('registering again updates the platform without changing its status or name', async () => {
+const activate = async () => {
+  db.data.platformStatus[0].active = true;
+};
+
+/** A complete launch whose token is signed with the named key. */
+async function launch(keyName) {
+  const started = await login();
+  assert.equal(started.status, 302);
+  const query = new URL(started.headers.get('location')).searchParams;
+  const claim = (name) => `https://purl.imsglobal.org/spec/lti/claim/${name}`;
+  const idToken = await new SignJWT({
+    nonce: query.get('nonce'),
+    email: 'principal@example.com',
+    [claim('message_type')]: 'LtiResourceLinkRequest',
+    [claim('version')]: '1.3.0',
+    [claim('deployment_id')]: '1',
+    [claim('target_link_uri')]: 'https://tool.example/api/lti/launch',
+    [claim('resource_link')]: { id: '1' },
+    [claim('roles')]: [],
+  })
+    .setProtectedHeader({ alg: 'RS256', kid: keyName })
+    .setIssuer(lms.origin)
+    .setAudience(clientId)
+    .setSubject('1')
+    .setIssuedAt()
+    .setExpirationTime('1m')
+    .sign(keys[keyName].privateKey);
+  return fetch(`${tool.origin}/api/lti/launch`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { cookie: started.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ') },
+    body: new URLSearchParams({ id_token: idToken, state: query.get('state') }),
+  });
+}
+
+test('registering again cannot replace the keys of a trusted platform', async () => {
+  await register();
+  await activate();
+  assert.equal((await launch('certs')).status, 302);
+  assert.equal((await launch('uploads')).status, 401);
+
+  configuration.jwks_uri = `${lms.origin}/uploads/certs`;
+  const again = await register();
+  assert.equal((await launch('uploads')).status, 401, 'a forged launch was accepted');
+  assert.equal((await launch('certs')).status, 302);
+  assert.equal(again.status, 409);
+  assert.match(await again.text(), /already registered with other details/);
+});
+
+test('registering again with any other address changes nothing', async () => {
+  await register();
+  await activate();
+  const before = structuredClone(db.data);
+  for (const field of [
+    'authorization_endpoint',
+    'token_endpoint',
+    'jwks_uri',
+    'authorization_server',
+  ]) {
+    const original = configuration[field];
+    configuration[field] = `${lms.origin}/uploads/x`;
+    assert.equal((await register()).status, 409, field);
+    assert.deepEqual(db.data, before, field);
+    if (original) configuration[field] = original;
+    else delete configuration[field];
+  }
+});
+
+test('registering again with the same addresses keeps the platform, its status and name', async () => {
   await register();
   db.data.platform[0].platformName = 'HQ Moodle';
-  configuration.jwks_uri = `${lms.origin}/certs-v2`;
+  assert.match(await (await register()).text(), /Registration received/);
+  await activate();
+  const before = structuredClone(db.data);
+  assert.match(await (await register()).text(), /Registration complete/);
+  assert.deepEqual(db.data, before);
+});
+
+test('one allowed LMS cannot register as another', async () => {
+  const fields = [
+    'issuer',
+    'authorization_endpoint',
+    'token_endpoint',
+    'jwks_uri',
+    'registration_endpoint',
+  ];
+  for (const field of fields) {
+    const original = configuration[field];
+    configuration[field] = original.replace(lms.origin, otherLms.origin);
+    assert.equal((await register()).status, 403, field);
+    configuration[field] = original;
+  }
+  assert.equal((await register(`${otherLms.origin}/config`)).status, 403);
+  configuration.authorization_server = `${otherLms.origin}/token`;
+  assert.equal((await register()).status, 403, 'authorization_server');
+  delete configuration.authorization_server;
+  assert.equal(requests.length, 0);
+  assert.deepEqual(db.data.platform, []);
+
+  // Each LMS can still register as itself.
   assert.equal((await register()).status, 200);
-  assert.equal(db.data.platform.length, 1);
-  assert.equal(db.data.platform[0].platformName, 'HQ Moodle');
-  assert.equal(db.data.platform[0].authConfig.key, `${lms.origin}/certs-v2`);
-  assert.equal(db.data.platformStatus[0].active, false);
+  for (const field of fields) {
+    configuration[field] = configuration[field].replace(lms.origin, otherLms.origin);
+  }
+  assert.equal((await register(`${otherLms.origin}/config`)).status, 200);
+  assert.equal(db.data.platform.length, 2);
 });
 
 test('a configuration address outside the allowed origins is never fetched', async () => {
@@ -280,19 +390,26 @@ test('a platform whose status cannot be stored is removed again', async () => {
   }
 });
 
-test('allowed origins are normalised and invalid entries dropped', () => {
+test('allowed origins are normalised and grouped, and invalid entries dropped', () => {
   assert.deepEqual(
     normalizeAllowedOrigins([' https://Moodle.Example/path ', 'https://moodle.example', '', '*', 'ftp://x']),
-    ['https://moodle.example']
+    [['https://moodle.example']]
+  );
+  assert.deepEqual(
+    normalizeAllowedOrigins(['https://a.example + https://b.example/x+*', ['https://c.example', 'https://d.example'], []]),
+    [
+      ['https://a.example', 'https://b.example'],
+      ['https://c.example', 'https://d.example'],
+    ]
   );
   assert.deepEqual(normalizeAllowedOrigins(undefined), []);
 });
 
-test('deep linking and grade scopes follow the configuration, and auto-activation is opt-in', async () => {
+/** Call the handler directly, for options the shared tool does not use. */
+async function registerDirectly(allowed, options = {}) {
   const handler = createDynamicRegistrationHandler(
     {
       toolName: 'Picker',
-      autoActivate: true,
       getProvider: getLtiProvider,
       getMountUrl: () => 'https://tool.example/lti',
       appRoute: '/launch',
@@ -300,8 +417,9 @@ test('deep linking and grade scopes follow the configuration, and auto-activatio
       keysetRoute: '/keys',
       deepLinking: true,
       agsEnabled: false,
+      ...options,
     },
-    [lms.origin]
+    allowed
   );
   const res = {
     setHeader() {},
@@ -317,6 +435,22 @@ test('deep linking and grade scopes follow the configuration, and auto-activatio
     { query: { openid_configuration: `${lms.origin}/config`, registration_token: TOKEN } },
     res
   );
+  return res;
+}
+
+test('an LMS that uses several origins can register when they are grouped', async () => {
+  configuration.jwks_uri = `${otherLms.origin}/certs`;
+  configuration.token_endpoint = `${otherLms.origin}/token`;
+  const together = [lms.origin, otherLms.origin];
+  assert.equal((await registerDirectly([[lms.origin], [otherLms.origin]])).code, 403);
+  assert.equal((await registerDirectly([together])).code, 200);
+  // Listing an origin on its own as well does not get in the way.
+  assert.equal((await registerDirectly([[lms.origin], together])).code, 200);
+  assert.equal(db.data.platform[0].authConfig.key, `${otherLms.origin}/certs`);
+});
+
+test('deep linking and grade scopes follow the configuration, and auto-activation is opt-in', async () => {
+  const res = await registerDirectly([[lms.origin]], { autoActivate: true });
   assert.equal(res.code, 200);
   assert.match(res.body, /Registration complete/);
   assert.equal(requests[0].scope, '');
@@ -325,4 +459,23 @@ test('deep linking and grade scopes follow the configuration, and auto-activatio
     target_link_uri: 'https://tool.example/lti/launch',
   });
   assert.equal((await login()).status, 302);
+});
+
+test('auto-activation does not cover a known LMS with other addresses', async () => {
+  const auto = () => registerDirectly([[lms.origin]], { autoActivate: true });
+  await auto();
+  // The LMS admin deleted the tool and added it again.
+  clientId = 'client-2';
+  assert.match((await auto()).body, /Registration complete/);
+
+  clientId = 'client-3';
+  configuration.jwks_uri = `${lms.origin}/uploads/certs`;
+  assert.match((await auto()).body, /Registration received/);
+  assert.equal((await login()).status, 401);
+
+  // An LMS that an app admin switched off stays off.
+  configuration.jwks_uri = `${lms.origin}/certs`;
+  for (const status of db.data.platformStatus) status.active = false;
+  clientId = 'client-4';
+  assert.match((await auto()).body, /Registration received/);
 });

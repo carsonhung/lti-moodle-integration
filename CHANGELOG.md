@@ -6,6 +6,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+Both affect only projects that turned on Dynamic Registration (1.4.0 and 1.5.0).
+
+- Registering a known platform again can no longer change it. Before, anyone able to
+  serve a file on an allowed origin could replace an active platform's key set address
+  and sign in as any user. A registration with other addresses is now refused (409) and
+  the stored platform is left as it was.
+- An LMS can no longer register with the issuer, endpoints or token audience of another
+  allowed LMS.
+- `autoActivate` no longer activates a new registration of a known LMS when its
+  addresses differ from those of the active platform, or when an admin deactivated it.
+
+### Changed
+
+- Each entry in `allowedOrigins` / `LTI_DYNREG_ALLOWED_ORIGINS` now stands for one LMS.
+  **If one LMS spreads its issuer and endpoints over several origins, group them** as a
+  nested array, or joined with `+` in the env var. An LMS on one origin, such as a
+  normal Moodle, needs no change, and platforms already registered keep working.
+
 ## [1.5.0] - 2027-01-02
 
 ### Added
