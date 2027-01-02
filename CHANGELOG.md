@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] - 2027-01-02
+
 ### Security
 
 Both affect only projects that turned on Dynamic Registration (1.4.0 and 1.5.0).
@@ -292,7 +294,8 @@ Pre-release history; 1.2.0 is the first public release.
   adapters, and Vue 3 / React 18 frontend components sharing one
   framework-neutral `api.ts`.
 
-[Unreleased]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.5.1...HEAD
+[1.5.1]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/carsonhung/lti-moodle-integration/compare/v1.3.0...v1.3.1
